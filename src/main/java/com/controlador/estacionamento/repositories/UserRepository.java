@@ -10,5 +10,6 @@ import java.util.UUID;
 @Repository
 public interface UserRepository extends JpaRepository<UserEntity, UUID> {
     UserDetails findByEmail(String email);
+    UserEntity findByVerificationCode(String verificationCode);
 
 }

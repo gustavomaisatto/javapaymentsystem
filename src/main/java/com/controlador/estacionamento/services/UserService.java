@@ -5,11 +5,13 @@ import com.controlador.estacionamento.dtos.UserUpdateDto;
 import com.controlador.estacionamento.entities.UserEntity;
 import com.controlador.estacionamento.repositories.UserRepository;
 import com.controlador.estacionamento.util.RandomString;
+import jakarta.mail.MessagingException;
 import org.apache.catalina.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.io.UnsupportedEncodingException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -22,8 +24,10 @@ public class UserService {
     UserRepository userRepository;
     @Autowired
     private PasswordEncoder passwordEncode;
+    @Autowired
+    private MailService mailService;
 
-    public UserResponse save(UserEntity user){
+    public UserResponse save(UserEntity user) throws MessagingException, UnsupportedEncodingException {
         if (this.userRepository.findByEmail(user.getEmail()) != null) {
             throw new RuntimeException("This email already exists!");
         } else {
@@ -34,6 +38,7 @@ public class UserService {
             user.setEnabled(false);
             UserEntity saveduser = this.userRepository.save(user);
             UserResponse userResponse = new UserResponse(saveduser.getId(), saveduser.getName(), saveduser.getEmail(), saveduser.getPassword(), saveduser.getCpf());
+            this.mailService.sendVerificationEmail(user);
             return userResponse;
         }
     }
@@ -57,5 +62,16 @@ public class UserService {
             user.setPassword(dto.getPassword());
         }
         return this.userRepository.save(user);
+    }
+    public boolean verify(String  verificationCode){
+        UserEntity user = this.userRepository.findByVerificationCode(verificationCode);
+        if (user == null || user.isEnabled()) {
+            return false;
+        } else {
+            user.setVerificationCode(null);
+            user.setEnabled(true);
+            userRepository.save(user);
+        }
+        return true;
     }
 }
